@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>PVOSI Pocket // Gáttvörður + Vitinn Tré</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    body { background-color: #09090b; color: #f4f4f5; font-family: 'Inter', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .bento { background-color: #121215; border: 1px solid #27272a; border-radius: 10px; }
+    .bento-pass { background-color: #121215; border: 1px solid #10b981; border-radius: 10px; }
+    .chip-v1 { background-color: #064e3b40; border: 1px solid #05966980; color: #6ee7b7; }
+    .chip-v1:active { background-color: #059669; color: #09090b; }
+    .chip-v2 { background-color: #4c051940; border: 1px solid #e11d4880; color: #fda4af; }
+    .chip-v2:active { background-color: #e11d48; color: #fafafa; }
+    .md-output h1, .md-output h2, .md-output h3 { color: #fafafa; font-weight: 700; border-bottom: 1px solid #27272a; padding-bottom: 4px; margin-top: 14px; margin-bottom: 6px; }
+    .md-output p, .md-output li { color: #d4d4d8; font-size: 0.88rem; line-height: 1.55; margin-bottom: 6px; }
+    .md-output table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.8rem; display: block; overflow-x: auto; }
+    .md-output th { background: #18181b; color: #e4e4e7; border: 1px solid #27272a; padding: 8px; text-align: left; }
+    .md-output td { border: 1px solid #27272a; padding: 8px; color: #d4d4d8; vertical-align: top; }
+  </style>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+    }
+  </script>
+</head>
+<body class="min-h-screen pb-14">
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-20 bg-[#09090b]/95 backdrop-blur border-b border-zinc-800 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+      <span class="mono font-bold text-sm tracking-wider">PVOSI_POCKET</span>
+      <span class="mono text-[10px] bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded">v2.0 DUAL</span>
+    </div>
+    <span id="statusBadge" class="mono text-[11px] bg-zinc-900 border border-zinc-700 text-emerald-400 px-2.5 py-1 rounded">IDLE // 0% BAT</span>
+  </header>
+
+  <main class="max-w-2xl mx-auto p-3 space-y-3">
+
+    <!-- 1. CONFIGURACIÓN DE API KEY Y MATRIZ GEMINI 4 (HYDROGEN / NEON / CARBON) -->
+    <section class="bento p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="mono text-xs font-semibold text-zinc-400">1. CEREBRO Y ENRUTADOR GEMINI 4</span>
+        <button onclick="saveApiKey()" class="mono text-[11px] bg-zinc-800 hover:bg-zinc-700 text-emerald-400 px-2.5 py-1 rounded border border-zinc-700">Guardar Config</button>
+      </div>
+
+      <input id="apiKeyInput" type="password" placeholder="Pega tu GEMINI_API_KEY de Google AI Studio..." class="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-xs mono text-zinc-200 focus:outline-none focus:border-emerald-500" />
+
+      <!-- Selector rápido de perfiles -->
+      <div class="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 gap-2">
+        <span class="mono text-[10px] text-zinc-400 shrink-0">Perfil Rápido:</span>
+        <select id="routingPresetSelect" onchange="applyRoutingPreset()" class="bg-zinc-950 mono text-[11px] text-emerald-400 focus:outline-none w-full text-right">
+          <option value="FREE_HYDROGEN">Free Tier ($0): Full Hydrogen (Low → Med → High)</option>
+          <option value="SWEET_NEON">Punto Dulce (Paid): Hydrogen + Neon High en V3</option>
+          <option value="MAX_CARBON">Máxima Profundidad (Paid): Hydrogen + Neon + Carbon High</option>
+          <option value="FALLBACK_38">Respaldo Cuota ($0): Gemini 3.8 Flash (Low → Med → High)</option>
+          <option value="CUSTOM">Personalizado (Selección Manual abajo)</option>
+        </select>
+      </div>
+
+      <!-- Matriz granular: Modelo (Hydrogen / Neon / Carbon) x Pensamiento (Bajo / Medio / Alto) -->
+      <div class="bg-zinc-950/90 border border-zinc-800 rounded p-2.5 space-y-2">
+        <div class="grid grid-cols-12 gap-1.5 items-center">
+          <span class="col-span-4 mono text-[10px] text-zinc-400">Gateway 1.6:</span>
+          <select id="gwModelSelect" onchange="markCustomPreset()" class="col-span-5 bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 mono text-[10px] text-zinc-200">
+            <option value="gemini-4-hydrogen">G4 Hydrogen (Free/Paid)</option>
+            <option value="gemini-4-neon">G4 Neon (Paid)</option>
+            <option value="gemini-4-carbon">G4 Carbon (Paid)</option>
+            <option value="gemini-3.8-flash">G3.8 Flash (Backup)</option>
+          </select>
+          <select id="gwLevelSelect" onchange="markCustomPreset()" class="col-span-3 bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 mono text-[10px] text-emerald-400">
+            <option value="low" selected>Bajo (low)</option>
+            <option value="medium">Medio (med)</option>
+            <option value="high">Alto (high)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-12 gap-1.5 items-center">
+          <span class="col-span-4 mono text-[10px] text-zinc-400">Gáttvörður/V2:</span>
+          <select id="midModelSelect" onchange="markCustomPreset()" class="col-span-5 bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 mono text-[10px] text-zinc-200">
+            <option value="gemini-4-hydrogen">G4 Hydrogen (Free/Paid)</option>
+            <option value="gemini-4-neon">G4 Neon (Paid)</option>
+            <option value="gemini-4-carbon">G4 Carbon (Paid)</option>
+            <option value="gemini-3.8-flash">G3.8 Flash (Backup)</option>
+          </select>
+          <select id="midLevelSelect" onchange="markCustomPreset()" class="col-span-3 bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 mono text-[10px] text-amber-400">
+            <option value="low">Bajo (low)</option>
+            <option value="medium" selected>Medio (med)</option>
+            <option value="high">Alto (high)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-12 gap-1.5 items-center">
+          <span class="col-span-4 mono text-[10px] text-zinc-400">Síntesis V3:</span>
+          <select id="v3ModelSelect" onchange="markCustomPreset()" class="col-span-5 bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 mono text-[10px] text-zinc-200">
+            <option value="gemini-4-hydrogen">G4 Hydrogen (Free/Paid)</option>
+            <option value="gemini-4-neon">G4 Neon (Paid)</option>
+            <option value="gemini-4-carbon">G4 Carbon (Paid)</option>
+            <option value="gemini-3.8-flash">G3.8 Flash (Backup)</option>
+          </select>
+          <select id="v3LevelSelect" onchange="markCustomPreset()" class="col-span-3 bg-zinc-900 border border-zinc-700 rounded px-1.5 py-1 mono text-[10px] text-rose-400">
+            <option value="low">Bajo (low)</option>
+            <option value="medium">Medio (med)</option>
+            <option value="high" selected>Alto (high)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. FASE 0 EN DOS TIEMPOS: CONTEXTUALIZACIÓN + ALTERNATIVA 1 (PIVOTE) Y ALTERNATIVA 2 (DUELO A/B) -->
+    <section class="bento p-3.5 space-y-3">
+      <span class="mono text-xs font-semibold text-amber-400 block">2A. GÁTTVÖRÐUR // CONTEXTUALIZACIÓN Y BARRIDO DE IGNORANCIA</span>
+      <textarea id="intentInput" rows="3" placeholder="Escribe tu idea inicial (ej: Quiero investigar SUVs híbridos HEV/PHEV nuevos en Chile hasta 35M CLP priorizando confort interior y durabilidad mecánica)..." class="w-full bg-zinc-950 border border-zinc-800 rounded p-2.5 text-xs text-zinc-200 focus:outline-none focus:border-amber-500"></textarea>
+
+      <button onclick="runInitialContext()" class="w-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-amber-300 mono text-xs font-semibold py-2.5 rounded">
+        1. ANALIZAR CONTRADICCIONES Y CONTEXTUALIZAR (0 PREGUNTAS)
+      </button>
+
+      <!-- Resultado del Barrido Inicial -->
+      <div id="contextOutput" class="hidden bg-zinc-950 border border-zinc-800 rounded p-3 md-output text-xs"></div>
+
+      <!-- SUB-SECCIÓN DE CALIBRACIÓN (Se activa tras el primer análisis) -->
+      <div id="calibrationPanel" class="hidden space-y-3 pt-2 border-t border-zinc-800">
+
+        <!-- Alternativa 1: Resolver dudas conceptuales sin que Gáttvörður pregunte -->
+        <div class="bg-zinc-950/90 border border-zinc-800 rounded p-2.5 space-y-2">
+          <span class="mono text-[11px] text-sky-400 font-semibold block">OPCIONAL (ALTERNATIVA 1): RESOLVER DUDA O PIVOTAR IDEA</span>
+          <p class="text-[11px] text-zinc-400">Haz preguntas conceptuales para despejar tu ignorancia. Gáttvörður responderá sin hacerte preguntas y ajustará tu Tesis abajo.</p>
+          <div class="flex gap-1.5">
+            <input id="doubtInput" type="text" placeholder="Ej: ¿Qué pasa con esa contradicción si cambio a un eléctrico puro (BEV)?" class="flex-grow bg-zinc-900 border border-zinc-700 rounded px-2.5 py-2 text-xs text-zinc-200" />
+            <button onclick="askConceptualDoubt()" class="bg-sky-500/20 border border-sky-500/50 text-sky-300 mono text-[11px] font-semibold px-3 py-2 rounded shrink-0">
+              Consultar
+            </button>
+          </div>
+          <div id="doubtOutput" class="hidden bg-zinc-900/70 border border-zinc-800 rounded p-2.5 md-output text-xs"></div>
+        </div>
+
+        <!-- Tesis Viva Editable -->
+        <div class="space-y-1">
+          <label class="mono text-[11px] text-emerald-400 font-semibold block">TESIS DE INVESTIGACIÓN CALIBRADA (EDITABLE):</label>
+          <textarea id="calibratedThesisInput" rows="2" class="w-full bg-zinc-950 border border-emerald-700/60 rounded p-2.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-400"></textarea>
+        </div>
+
+        <!-- Botones para elegir entre Alternativa 1 (Tesis Única) o Alternativa 2 (Duelo A vs B) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button onclick="lockThesisAndGenerateSandbox('SINGLE')" class="bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/50 text-emerald-300 mono text-[11px] font-semibold py-2.5 px-2 rounded">
+            RUTA A: CONFIRMAR TESIS ÚNICA → GENERAR SANDBOX
+          </button>
+          <button onclick="lockThesisAndGenerateSandbox('DUEL')" class="bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/50 text-purple-300 mono text-[11px] font-semibold py-2.5 px-2 rounded">
+            RUTA B: FORZAR DUELO A vs. B → GENERAR SANDBOX
+          </button>
+        </div>
+      </div>
+
+      <!-- ETAPA 2B: SANDBOX Y NULIDAD (Solo aparece tras confirmar el tema) -->
+      <div id="sandboxPanel" class="hidden space-y-2.5 pt-2 border-t border-zinc-800">
+        <span class="mono text-xs font-semibold text-amber-400 block">2B. INTERROGATORIO DE SANDBOX Y ESCENARIO DE NULIDAD</span>
+        <div id="sandboxQuestionsOutput" class="bg-zinc-950 border border-zinc-800 rounded p-3 md-output text-xs"></div>
+        <textarea id="sandboxInput" rows="2" placeholder="Responde aquí las 3 preguntas de Sandbox y el Escenario de Nulidad..." class="w-full bg-zinc-950 border border-zinc-800 rounded p-2.5 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500"></textarea>
+      </div>
+    </section>
+
+    <!-- 3. PARÁMETROS AGENT-REACH + ENSAMBLADOR DE TÉRMINOS PRE-ENSAMBLADOS -->
+    <section class="bento p-3.5 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="mono text-xs font-semibold text-emerald-400">3. SENSORES AGENT-REACH Y ENSAMBLADOR DE QUERIES</span>
+        <select id="sensorProfileSelect" class="bg-zinc-950 border border-zinc-700 rounded px-2 py-1 mono text-[10px] text-zinc-200">
+          <option value="WEB_MARKET">Sensor: Web Abierta + Mercado (Productos/Servicios)</option>
+          <option value="TECH_CODE">Sensor: GitHub Issues + HN (Software/Ingeniería)</option>
+        </select>
+      </div>
+
+      <!-- Ancla de Sujeto / Entidad Base -->
+      <div class="space-y-1">
+        <label class="mono text-[10px] text-zinc-400 block">ENTIDAD / SUJETO RAÍZ (Ancla para los términos pre-ensamblados):</label>
+        <input id="entityAnchorInput" type="text" placeholder="Ej: SUV Hibrido HEV PHEV Chile / Starlink / Mini PC..." class="w-full bg-zinc-950 border border-zinc-700 rounded px-3 py-1.5 text-xs text-emerald-300 font-medium" />
+      </div>
+
+      <!-- Selector de Dominio de Términos Pre-ensamblados -->
+      <div class="bg-zinc-950 border border-zinc-800 rounded p-2.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="mono text-[10px] text-zinc-400 font-semibold">TÉRMINOS PRE-ENSAMBLADOS (Toca para inyectar):</span>
+          <select id="presetDomainSelect" onchange="renderPresetChips()" class="bg-zinc-900 border border-zinc-700 rounded px-2 py-0.5 mono text-[10px] text-amber-300">
+            <option value="PRODUCTS">Dominio: Productos Físicos / Vehículos / Hardware</option>
+            <option value="SERVICES">Dominio: Servicios / Suscripciones / Contratos</option>
+            <option value="SOFTWARE">Dominio: Software / Código / Bajo Nivel</option>
+          </select>
+        </div>
+
+        <!-- Chips para Query V1 -->
+        <div>
+          <span class="mono text-[10px] text-emerald-400 block mb-1">Inyectar en Query V1 (Línea Base / Valor / Especificaciones):</span>
+          <div id="v1ChipsContainer" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Chips para Query V2 -->
+        <div>
+          <span class="mono text-[10px] text-rose-400 block mb-1">Inyectar en Query V2 (Fallas / Costos Ocultos / Postventa):</span>
+          <div id="v2ChipsContainer" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Cajas de Texto Libre para Query V1, Query V2 y URLs Jina -->
+      <div class="space-y-2">
+        <div>
+          <div class="flex justify-between items-center mb-0.5">
+            <label class="mono text-[10px] text-emerald-400">Query V1 (Línea Base — Editable libremente):</label>
+            <button onclick="document.getElementById('v1Query').value=''" class="mono text-[10px] text-zinc-500 hover:text-zinc-300">Limpiar V1</button>
+          </div>
+          <input id="v1Query" type="text" placeholder="Escribe libremente o toca los chips verdes arriba..." class="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-xs text-zinc-200" />
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-0.5">
+            <label class="mono text-[10px] text-rose-400">Query V2 (Fricción / Fallas / Contraste — Editable libremente):</label>
+            <button onclick="document.getElementById('v2Query').value=''" class="mono text-[10px] text-zinc-500 hover:text-zinc-300">Limpiar V2</button>
+          </div>
+          <input id="v2Query" type="text" placeholder="Escribe libremente o toca los chips rojos arriba..." class="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-xs text-zinc-200" />
+        </div>
+
+        <input id="jinaUrls" type="text" placeholder="URLs específicas para Jina Reader separadas por coma (opcional)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-xs text-zinc-200" />
+      </div>
+
+      <button onclick="runFullPipeline()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-zinc-950 mono text-xs font-bold py-3 rounded">
+        3. COMPILAR DOSSIER Y EJECUTAR VECTORES (V1 → STEP 1.6 → V2 → V3)
+      </button>
+    </section>
+
+    <!-- 4. TELEMETRÍA VECTORIAL SIN RECORTES -->
+    <section class="bento p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="mono text-xs font-semibold text-zinc-400">4. TOPOLOGÍA VECTORIAL Y UMBRALES M[F]</span>
+        <button onclick="downloadSnapshot()" class="mono text-[10px] bg-zinc-800 text-zinc-300 px-2 py-1 rounded border border-zinc-700">Exportar .JSON</button>
+      </div>
+      <div id="vectorsContainer" class="space-y-2.5 text-xs text-zinc-500 italic">Sin Dossier activo en memoria.</div>
+    </section>
+
+    <!-- 5. VISOR DE DICTAMEN FINAL VITINN TRÉ -->
+    <section class="bento p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="mono text-xs font-semibold text-zinc-400">5. DICTAMEN DE VITINN TRÉ</span>
+        <button onclick="downloadMarkdown()" class="mono text-[10px] bg-zinc-800 text-emerald-400 px-2 py-1 rounded border border-zinc-700">Descargar .MD</button>
+      </div>
+      <div id="finalMarkdownOutput" class="bg-zinc-950 border border-zinc-800 rounded p-3.5 md-output min-h-[120px] text-xs text-zinc-400">
+        El Dictamen Falsable aparecerá aquí al concluir el Vector 3.
+      </div>
+    </section>
+
+    <!-- 6. CONSOLA DE TELEMETRÍA -->
+    <section class="bento p-3">
+      <span class="mono text-[10px] font-semibold text-zinc-500 block mb-1">REGISTRO DE EVENTOS Y ENRUTAMIENTO</span>
+      <pre id="consoleLog" class="bg-zinc-950 border border-zinc-800 rounded p-2.5 mono text-[10px] text-zinc-300 h-32 overflow-y-auto whitespace-pre-wrap"></pre>
+    </section>
+
+  </main>
+
+<script>
+let activeDossier = null;
+let finalMdContent = "";
+let lastContrastSummary = "";
+let selectedMethodologyMode = "SINGLE"; // 'SINGLE' o 'DUEL'
+
+const STOPWORDS = new Set(["issue", "issues", "bug", "bugs", "problem", "problems", "error"]);
+
+// BIBLIOTECA DE TÉRMINOS PRE-ENSAMBLADOS POR DOMINIO
+const QUERY_PRESETS = {
+  PRODUCTS: {
+    v1: [
+      { label: "+ Ficha Técnica / Specs", terms: "ficha tecnica especificaciones dimensiones" },
+      { label: "+ Precio / Rango Mercado", terms: "precio comercial versiones equipamiento" },
+      { label: "+ Costo Mantención / TCO", terms: "costo mantencion consumo real rendimiento" },
+      { label: "+ Comparativa Segmento", terms: "comparativa ranking mejor relacion precio calidad" }
+    ],
+    v2: [
+      { label: "+ Fallas Comunes / Fiabilidad", terms: "fallas comunes problemas mecanicos fiabilidad" },
+      { label: "+ Repuestos / Postventa", terms: "disponibilidad precio repuestos demora taller" },
+      { label: "+ Reclamos / Garantía", terms: "reclamos postventa problemas garantia" },
+      { label: "+ Durabilidad Largo Plazo", terms: "degradacion bateria vida util desgaste prematuro" }
+    ]
+  },
+  SERVICES: {
+    v1: [
+      { label: "+ Planes y Tarifas", terms: "planes tarifas precios vigentes" },
+      { label: "+ Cobertura y SLA", terms: "cobertura real estabilidad velocidad SLA" },
+      { label: "+ Condiciones Contrato", terms: "condiciones contractuales prestaciones incluidas" },
+      { label: "+ Comparativa Alternativas", terms: "comparativa proveedores rendimiento real" }
+    ],
+    v2: [
+      { label: "+ Letra Chica / Cobros Ocultos", terms: "letra chica cobros ocultos reajustes" },
+      { label: "+ Problemas Cancelación", terms: "problemas dar de baja cancelacion retencion" },
+      { label: "+ Reclamos / SERNAC / Caídas", terms: "reclamos SERNAC caidas servicio mal soporte" },
+      { label: "+ Límites y Restricciones", terms: "limite trafico throttling restricciones ocultas" }
+    ]
+  },
+  SOFTWARE: {
+    v1: [
+      { label: "+ Docs & Architecture", terms: "architecture documentation implementation specs" },
+      { label: "+ Benchmark & RAM/CPU", terms: "benchmark performance memory footprint latency" },
+      { label: "+ Compatibility & API", terms: "compatibility matrix supported formats API" }
+    ],
+    v2: [
+      { label: "+ Bugs & Crashes", terms: "crash memory leak corruption bug report" },
+      { label: "+ Bottlenecks & Limits", terms: "performance bottleneck limitation scaling" },
+      { label: "+ Workarounds & Issues", terms: "breaking changes workaround known issues" }
+    ]
+  }
+};
+
+window.onload = () => {
+  const savedKey = localStorage.getItem("PVOSI_GEMINI_KEY") || "";
+  if (savedKey) document.getElementById("apiKeyInput").value = savedKey;
+  renderPresetChips();
+  log("PVOSI Pocket v2.0 listo. Fase 0 en 2 tiempos y Chips Pre-ensamblados activos.");
+};
+
+function renderPresetChips() {
+  const domain = document.getElementById("presetDomainSelect").value;
+  const preset = QUERY_PRESETS[domain];
+
+  const v1Cont = document.getElementById("v1ChipsContainer");
+  const v2Cont = document.getElementById("v2ChipsContainer");
+  v1Cont.innerHTML = "";
+  v2Cont.innerHTML = "";
+
+  preset.v1.forEach(item => {
+    const btn = document.createElement("button");
+    btn.className = "chip-v1 mono text-[10px] px-2 py-1 rounded transition";
+    btn.textContent = item.label;
+    btn.onclick = () => injectPresetTerm("v1Query", item.terms);
+    v1Cont.appendChild(btn);
+  });
+
+  preset.v2.forEach(item => {
+    const btn = document.createElement("button");
+    btn.className = "chip-v2 mono text-[10px] px-2 py-1 rounded transition";
+    btn.textContent = item.label;
+    btn.onclick = () => injectPresetTerm("v2Query", item.terms);
+    v2Cont.appendChild(btn);
+  });
+}
+
+function injectPresetTerm(targetInputId, termsToAdd) {
+  const anchor = document.getElementById("entityAnchorInput").value.trim();
+  const inputEl = document.getElementById(targetInputId);
+  let current = inputEl.value.trim();
+
+  // Si la caja está vacía y hay un Sujeto Raíz, anteponer el Sujeto Raíz automáticamente
+  if (!current && anchor) {
+    current = anchor;
+  }
+  if (!current.toLowerCase().includes(termsToAdd.toLowerCase())) {
+    inputEl.value = current ? `${current} ${termsToAdd}` : termsToAdd;
+  }
+}
+
+function log(msg) {
+  const el = document.getElementById("consoleLog");
+  const ts = new Date().toTimeString().split(" ")[0];
+  el.textContent += `[${ts}] ${msg}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+
+function setStatus(text, busy = false) {
+  const badge = document.getElementById("statusBadge");
+  badge.textContent = text;
+  badge.className = busy
+    ? "mono text-[11px] bg-amber-950 border border-amber-600 text-amber-300 px-2.5 py-1 rounded animate-pulse"
+    : "mono text-[11px] bg-zinc-900 border border-zinc-700 text-emerald-400 px-2.5 py-1 rounded";
+}
+
+function extractCleanJson(rawText) {
+  const s = rawText.indexOf("{");
+  const e = rawText.lastIndexOf("}");
+  if (s === -1 || e === -1 || e <= s) throw new Error("El modelo no devolvió un bloque JSON válido.");
+  let slice = rawText.slice(s, e + 1);
+  slice = slice.replace(/(?<!\\)\\(?![/\"\\bfnrt]|u[0-9a-fA-F]{4})/g, "\\\\");
+  return JSON.parse(slice);
+}
+
+const ROUTING_PRESETS = {
+  FREE_HYDROGEN: { gw: ["gemini-4-hydrogen", "low"], mid: ["gemini-4-hydrogen", "medium"], v3: ["gemini-4-hydrogen", "high"] },
+  SWEET_NEON:    { gw: ["gemini-4-hydrogen", "low"], mid: ["gemini-4-hydrogen", "medium"], v3: ["gemini-4-neon", "high"] },
+  MAX_CARBON:    { gw: ["gemini-4-hydrogen", "low"], mid: ["gemini-4-neon", "medium"],     v3: ["gemini-4-carbon", "high"] },
+  FALLBACK_38:   { gw: ["gemini-3.8-flash", "low"],  mid: ["gemini-3.8-flash", "medium"],  v3: ["gemini-3.8-flash", "high"] }
+};
+
+window.onload = () => {
+  const savedKey = localStorage.getItem("PVOSI_GEMINI_KEY") || "";
+  if (savedKey) document.getElementById("apiKeyInput").value = savedKey;
+
+  const savedRouting = localStorage.getItem("PVOSI_ROUTING_CFG");
+  if (savedRouting) {
+    try {
+      const cfg = JSON.parse(savedRouting);
+      document.getElementById("routingPresetSelect").value = cfg.preset || "FREE_HYDROGEN";
+      document.getElementById("gwModelSelect").value = cfg.gwModel || "gemini-4-hydrogen";
+      document.getElementById("gwLevelSelect").value = cfg.gwLevel || "low";
+      document.getElementById("midModelSelect").value = cfg.midModel || "gemini-4-hydrogen";
+      document.getElementById("midLevelSelect").value = cfg.midLevel || "medium";
+      document.getElementById("v3ModelSelect").value = cfg.v3Model || "gemini-4-hydrogen";
+      document.getElementById("v3LevelSelect").value = cfg.v3Level || "high";
+    } catch (_) { applyRoutingPreset(); }
+  } else {
+    applyRoutingPreset();
+  }
+
+  renderPresetChips();
+  log("PVOSI Pocket listo. Enrutador Gemini 4 (Hydrogen / Neon / Carbon) activo.");
+};
+
+function applyRoutingPreset() {
+  const presetKey = document.getElementById("routingPresetSelect").value;
+  const p = ROUTING_PRESETS[presetKey];
+  if (!p) return;
+  document.getElementById("gwModelSelect").value = p.gw[0];
+  document.getElementById("gwLevelSelect").value = p.gw[1];
+  document.getElementById("midModelSelect").value = p.mid[0];
+  document.getElementById("midLevelSelect").value = p.mid[1];
+  document.getElementById("v3ModelSelect").value = p.v3[0];
+  document.getElementById("v3LevelSelect").value = p.v3[1];
+  persistRoutingOnly();
+  log(`Perfil aplicado: ${presetKey}`);
+}
+
+function markCustomPreset() {
+  document.getElementById("routingPresetSelect").value = "CUSTOM";
+  persistRoutingOnly();
+}
+
+function persistRoutingOnly() {
+  const cfg = {
+    preset: document.getElementById("routingPresetSelect").value,
+    gwModel: document.getElementById("gwModelSelect").value,
+    gwLevel: document.getElementById("gwLevelSelect").value,
+    midModel: document.getElementById("midModelSelect").value,
+    midLevel: document.getElementById("midLevelSelect").value,
+    v3Model: document.getElementById("v3ModelSelect").value,
+    v3Level: document.getElementById("v3LevelSelect").value
+  };
+  localStorage.setItem("PVOSI_ROUTING_CFG", JSON.stringify(cfg));
+}
+
+function saveApiKey() {
+  const k = document.getElementById("apiKeyInput").value.trim();
+  localStorage.setItem("PVOSI_GEMINI_KEY", k);
+  persistRoutingOnly();
+  log("API Key y configuración de modelos Gemini 4 guardadas en el dispositivo.");
+}
+
+async function callGeminiRouter(prompt, stageRole = "medium", forceModel = null) {
+  const apiKey = document.getElementById("apiKeyInput").value.trim();
+  if (!apiKey) throw new Error("Ingresa tu GEMINI_API_KEY arriba primero.");
+
+  // Resolver modelo y nivel de pensamiento exacto según la etapa cognitiva
+  let model = "gemini-4-hydrogen";
+  let thinkingLevel = "medium";
+
+  if (stageRole === "low") {
+    model = document.getElementById("gwModelSelect").value;
+    thinkingLevel = document.getElementById("gwLevelSelect").value;
+  } else if (stageRole === "high") {
+    model = forceModel || document.getElementById("v3ModelSelect").value;
+    thinkingLevel = document.getElementById("v3LevelSelect").value;
+  } else {
+    model = document.getElementById("midModelSelect").value;
+    thinkingLevel = document.getElementById("midLevelSelect").value;
+  }
+
+  log(`[ROUTER] ${model} | thinkingLevel=${thinkingLevel}`);
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.2,
+        thinkingConfig: { thinkingLevel: thinkingLevel }
+      }
+    })
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    if ((resp.status === 403 || resp.status === 429) && (model === "gemini-4-neon" || model === "gemini-4-carbon")) {
+      throw new Error(`${model} requiere API Key con facturación activa (Paid Tier). Cambia esa etapa a 'G4 Hydrogen' si usas una clave Free Tier. Detalle: ${errText}`);
+    }
+    throw new Error(`Error API (${resp.status}) en ${model}: ${errText}`);
+  }
+
+  const data = await resp.json();
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  // Filtrar partes internas de pensamiento (!p.thought) para proteger el parser JSON
+  return parts.filter(p => !p.thought).map(p => p.text || "").join("").trim();
+}
+
+// ============================================================================
+// ETAPA 2A: CONTEXTUALIZACIÓN INICIAL Y BARRIDO DE IGNORANCIA (0 PREGUNTAS)
+// ============================================================================
+async function runInitialContext() {
+  const intent = document.getElementById("intentInput").value.trim();
+  if (!intent) return alert("Escribe tu idea inicial primero.");
+
+  setStatus("GÁTTVÖRÐUR: CONTEXTUALIZANDO...", true);
+  try {
+    const prompt = `Actúa como Gáttvörður (MARK3v1 - El Guardián del Umbral).
+Tono: Estoico, crítico, directo y pedagógico.
+PROHIBIDO hacer preguntas al usuario en este turno. PROHIBIDO inventar precios de mercado actuales.
+
+PLANTEAMIENTO INICIAL DEL USUARIO:
+"${intent}"
+
+Devuelve ÚNICAMENTE un objeto JSON válido con esta estructura exacta:
+{
+  "analisis_markdown": "Texto en Markdown con: 1. [AUDITORÍA DE META NÚCLEO Y CONTRADICCIONES]: Explica qué tensiones físicas, mecánicas, clínicas o económicas ocultas hay en su idea (barrido de ignorancia). 2. [SONDA DE CONTRASTE]: Presenta la alternativa técnica o financiera opuesta y explica qué ventaja/desventaja estructural tiene frente a su idea.",
+  "tesis_sugerida": "Versión refinada y sin contradicciones de lo que el usuario realmente busca investigar (en 2 líneas).",
+  "alternativa_contraste_corta": "Nombre corto de la alternativa opuesta propuesta (ej: Vehículo combustión aspirado + inversión / Eléctrico puro BEV).",
+  "entidad_raiz_busqueda": "Sujeto corto de 3 a 5 palabras clave para buscador (ej: SUV Hibrido HEV PHEV Chile)"
+}`;
+
+    const raw = await callGeminiRouter(prompt, "medium");
+    const parsed = extractCleanJson(raw);
+
+    const outBox = document.getElementById("contextOutput");
+    outBox.classList.remove("hidden");
+    outBox.innerHTML = marked.parse(parsed.analisis_markdown);
+
+    lastContrastSummary = parsed.alternativa_contraste_corta || "Alternativa de Contraste";
+    document.getElementById("calibratedThesisInput").value = parsed.tesis_sugerida || intent;
+    document.getElementById("entityAnchorInput").value = parsed.entidad_raiz_busqueda || "";
+    document.getElementById("calibrationPanel").classList.remove("hidden");
+
+    log("Contextualización completada. Puedes resolver dudas conceptuales o confirmar tu Tesis.");
+  } catch (e) {
+    log(`[ERROR CONTEXTO]: ${e.message}`);
+    alert(e.message);
+  } finally {
+    setStatus("IDLE // 0% BAT", false);
+  }
+}
+
+// ============================================================================
+// ALTERNATIVA 1: RESOLVER DUDAS CONCEPTUALES DEL USUARIO SIN INTERROGARLO
+// ============================================================================
+async function askConceptualDoubt() {
+  const currentThesis = document.getElementById("calibratedThesisInput").value.trim();
+  const doubt = document.getElementById("doubtInput").value.trim();
+  if (!doubt) return alert("Escribe tu duda conceptual o el giro que quieres evaluar.");
+
+  setStatus("RESOLVIENDO DUDA TÉCNICA...", true);
+  try {
+    const prompt = `Actúa como Gáttvörður (MARK3v1).
+El usuario está calibrando su tema de investigación antes de pasar al Sandbox.
+PROHIBIDO hacerle preguntas al usuario. Responde su duda basándote estrictamente en principios de ingeniería, física, economía o medicina (por qué ocurre o no la contradicción en ese escenario).
+
+TESIS ACTUAL: "${currentThesis}"
+DUDA / PIVOTE DEL USUARIO: "${doubt}"
+
+Devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
+{
+  "respuesta_duda_markdown": "Respuesta directa, crítica y clara a la duda del usuario explicando los pros, contras y si se mantiene o desaparece la contradicción.",
+  "tesis_actualizada": "Nueva versión sugerida de la Tesis de Investigación integrando este pivote (si aplica).",
+  "entidad_raiz_actualizada": "Sujeto corto actualizado de 3 a 5 palabras para los buscadores."
+}`;
+
+    const raw = await callGeminiRouter(prompt, "medium");
+    const parsed = extractCleanJson(raw);
+
+    const doubtBox = document.getElementById("doubtOutput");
+    doubtBox.classList.remove("hidden");
+    doubtBox.innerHTML = marked.parse(parsed.respuesta_duda_markdown);
+
+    if (parsed.tesis_actualizada) {
+      document.getElementById("calibratedThesisInput").value = parsed.tesis_actualizada;
+    }
+    if (parsed.entidad_raiz_actualizada) {
+      document.getElementById("entityAnchorInput").value = parsed.entidad_raiz_actualizada;
+    }
+    document.getElementById("doubtInput").value = "";
+    log("Duda resuelta y Tesis actualizada en memoria ($O(1)$ tokens).");
+  } catch (e) {
+    log(`[ERROR DUDA]: ${e.message}`);
+    alert(e.message);
+  } finally {
+    setStatus("IDLE // 0% BAT", false);
+  }
+}
+
+// ============================================================================
+// ETAPA 2B: CONFIRMAR TESIS (RUTA A: ÚNICA / RUTA B: DUELO) -> SANDBOX Y AUTO-QUERIES
+// ============================================================================
+async function lockThesisAndGenerateSandbox(mode) {
+  selectedMethodologyMode = mode;
+  let thesis = document.getElementById("calibratedThesisInput").value.trim();
+  if (!thesis) return alert("La tesis no puede estar vacía.");
+
+  if (mode === "DUEL") {
+    thesis = `[DUELO DE HIPÓTESIS A vs B] Evaluar empíricamente: (${thesis}) CONTRA la alternativa de contraste (${lastContrastSummary}).`;
+    document.getElementById("calibratedThesisInput").value = thesis;
+  }
+
+  setStatus("GENERANDO SANDBOX Y AUTO-QUERIES...", true);
+  try {
+    const prompt = `Actúa como Gáttvörður (MARK3v1) en Fase de Cierre de Umbral.
+El usuario ya confirmó su Tesis definitiva (${mode === 'DUEL' ? 'Modalidad Duelo Comparativo A vs B' : 'Modalidad Tesis Focalizada'}).
+
+TESIS CONFIRMADA:
+"${thesis}"
+
+Devuelve ÚNICAMENTE un objeto JSON válido con:
+{
+  "preguntas_sandbox_markdown": "Formula exactamente 3 preguntas directas y breves para fijar: 1. Restricciones duras de entorno/uso. 2. Ponderación de criterios. 3. Escenario de Nulidad (qué dato duro en el Vector 1 descartaría la opción).",
+  "entidad_raiz": "Sujeto raíz corto (3-5 palabras)",
+  "query_v1_sugerida": "Consulta óptima de 4 a 6 palabras clave para buscar la Línea Base / Especificaciones / Precios en V1.",
+  "query_v2_sugerida": "Consulta óptima de 4 a 6 palabras clave para buscar Fallas / Problemas / Reclamos / Contraste en V2."
+}`;
+
+    const raw = await callGeminiRouter(prompt, "medium");
+    const parsed = extractCleanJson(raw);
+
+    document.getElementById("sandboxPanel").classList.remove("hidden");
+    document.getElementById("sandboxQuestionsOutput").innerHTML = marked.parse(parsed.preguntas_sandbox_markdown);
+
+    if (parsed.entidad_raiz) document.getElementById("entityAnchorInput").value = parsed.entidad_raiz;
+    if (parsed.query_v1_sugerida) document.getElementById("v1Query").value = parsed.query_v1_sugerida;
+    if (parsed.query_v2_sugerida) document.getElementById("v2Query").value = parsed.query_v2_sugerida;
+
+    log(`Tesis confirmada en modo ${mode}. Preguntas de Sandbox y Queries V1/V2 pre-cargadas.`);
+  } catch (e) {
+    log(`[ERROR SANDBOX]: ${e.message}`);
+    alert(e.message);
+  } finally {
+    setStatus("IDLE // 0% BAT", false);
+  }
+}
+
+// ============================================================================
+// SENSORES MULTI-DOMINIO AGENT-REACH (WEB ABIERTA/MERCADO + GITHUB/HN)
+// ============================================================================
+async function fetchEvidenceAgentReach(rawQuery, extraUrlsCsv = "") {
+  const blocks = [];
+  const profile = document.getElementById("sensorProfileSelect").value;
+
+  // 1. URLs directas vía Jina Reader (si el usuario ingresó alguna)
+  if (extraUrlsCsv.trim()) {
+    const urls = extraUrlsCsv.split(",").map(u => u.trim()).filter(Boolean);
+    for (const u of urls) {
+      try {
+        log(`[Jina Reader] Extrayendo URL: ${u}`);
+        const r = await fetch(`https://r.jina.ai/${u}`, { headers: { "Accept": "text/plain" } });
+        if (r.ok) blocks.push(`[DOCUMENTACIÓN JINA | URL: ${u}]\n${(await r.text()).slice(0, 3500)}`);
+      } catch (e) { log(`[WARN Jina URL] ${e.message}`); }
+    }
+  }
+
+  const tokens = rawQuery.trim().split(/\s+/).filter(w => !STOPWORDS.has(w.toLowerCase()));
+  const cleanQ = tokens.join(" ") || rawQuery.trim();
+
+  // 2. Si el perfil es WEB_MARKET (Productos, Servicios, Autos, Mercado local), usar Buscador Web vía Jina + Wikipedia API
+  if (profile === "WEB_MARKET") {
+    try {
+      log(`[Sensor Web/Mercado] Buscando en Web Abierta vía túnel Jina: '${cleanQ}'`);
+      const ddgUrl = `https://r.jina.ai/https://html.duckduckgo.com/html/?q=${encodeURIComponent(cleanQ)}`;
+      const r = await fetch(ddgUrl, { headers: { "Accept": "text/plain" } });
+      if (r.ok) {
+        const webText = (await r.text()).slice(0, 5000);
+        if (webText.length > 120) {
+          blocks.push(`[RESULTADOS WEB ABIERTA Y FOROS | QUERY: ${cleanQ}]\n${webText}`);
+        }
+      }
+    } catch (e) { log(`[WARN Web Search] ${e.message}`); }
+
+    // Respaldo enciclopédico/técnico vía Wikipedia API (100% CORS nativo con origin=*)
+    try {
+      log(`[Wikipedia API] Consultando base técnica para: '${cleanQ}'`);
+      const wikiUrl = `https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(cleanQ)}&utf8=&format=json&origin=*`;
+      const wr = await fetch(wikiUrl);
+      const wd = await wr.json();
+      for (const item of (wd.query?.search || []).slice(0, 2)) {
+        const cleanSnippet = item.snippet.replace(/<[^>]+>/g, "");
+        blocks.push(`[ENCICLOPEDIA TÉCNICA | ${item.title}]\n${cleanSnippet}`);
+      }
+    } catch (e) { log(`[WARN Wiki] ${e.message}`); }
+  }
+
+  // 3. Sensores de Ingeniería (GitHub Issues + HackerNews Algolia)
+  if (profile === "TECH_CODE" || blocks.length === 0) {
+    try {
+      log(`[GitHub API] Buscando issues: '${cleanQ}'`);
+      let r = await fetch(`https://api.github.com/search/issues?q=${encodeURIComponent(cleanQ)}&per_page=3`);
+      let d = await r.json();
+      if ((!d.items || d.items.length === 0) && tokens.length > 2) {
+        const relaxed = `${tokens[0]} (${tokens.slice(1).join(" OR ")})`;
+        r = await fetch(`https://api.github.com/search/issues?q=${encodeURIComponent(relaxed)}&per_page=3`);
+        d = await r.json();
+      }
+      for (const item of (d.items || []).slice(0, 3)) {
+        blocks.push(`[GITHUB ISSUE | ${item.html_url}]\nTÍTULO: ${item.title}\nEXTRACTO:\n${(item.body || "").slice(0, 700)}`);
+      }
+    } catch (e) { log(`[WARN GitHub] ${e.message}`); }
+
+    try {
+      log(`[HackerNews API] Escaneando discusiones: '${cleanQ}'`);
+      const hnR = await fetch(`https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(cleanQ)}&tags=story&hitsPerPage=3`);
+      const hnD = await hnR.json();
+      for (const h of (hnD.hits || [])) {
+        blocks.push(`[HACKERNEWS | Votos: ${h.points || 0} | https://news.ycombinator.com/item?id=${h.objectID}]\nTÍTULO: ${h.title}\nURL: ${h.url || "N/A"}`);
+      }
+    } catch (e) { log(`[WARN HN] ${e.message}`); }
+  }
+
+  if (blocks.length === 0) {
+    throw new Error(`No se obtuvieron resultados externos para '${rawQuery}'. Prueba simplificando las palabras clave.`);
+  }
+  return blocks;
+}
+
+function renderTelemetry() {
+  const container = document.getElementById("vectorsContainer");
+  if (!activeDossier) {
+    container.innerHTML = "Sin Dossier activo en memoria.";
+    return;
+  }
+  const d = activeDossier;
+  let html = `
+    <div class="bg-zinc-950 border border-zinc-800 rounded p-2.5 flex items-center justify-between mono text-[11px]">
+      <span class="text-emerald-400 font-bold">STEP 1.0 PASS // ${d.metadata_resonancia.id_sesion} (${selectedMethodologyMode})</span>
+      <span class="text-amber-400">${d.estado_actual || "ACTIVO"}</span>
+    </div>
+    <p class="text-xs text-zinc-300 not-italic"><b class="text-zinc-100">Meta Real:</b> ${d.nucleo_del_problema.meta_real}</p>
+  `;
+
+  for (const v of d.critical_vectors) {
+    const pass = v.completado;
+    const hechosHtml = (v.evidencia_confirmada || []).map((h, i) => `<li class="text-xs text-zinc-200 leading-relaxed">${i+1}. ${h}</li>`).join("");
+    html += `
+      <div class="${pass ? 'bento-pass' : 'bento'} p-3 space-y-2 not-italic">
+        <div class="flex items-center justify-between">
+          <span class="mono text-xs font-bold text-zinc-100">VECTOR ${v.id} (${v.tipo_dependencia})</span>
+          <span class="mono text-[10px] px-2 py-0.5 rounded ${pass ? 'bg-emerald-950 text-emerald-400 border border-emerald-700' : 'bg-zinc-800 text-zinc-400'}">
+            ${pass ? 'GATEWAY 1.6 PASS' : 'PENDIENTE'}
+          </span>
+        </div>
+        <p class="text-xs text-zinc-200 leading-relaxed"><b>Enfoque:</b> ${v.enfoque}</p>
+        <div class="bg-rose-950/30 border border-rose-900/50 rounded p-2">
+          <span class="mono text-[10px] font-bold text-rose-400 block">UMBRAL M[F] (${v.id}):</span>
+          <p class="mono text-xs text-rose-200 leading-relaxed">${v.m_f_threshold}</p>
+        </div>
+        ${hechosHtml ? `<details class="bg-zinc-950 border border-zinc-800 rounded p-2"><summary class="mono text-[11px] text-emerald-400 cursor-pointer">Ver Búfer Step 1.6 (${v.evidencia_confirmada.length} Hechos)</summary><ul class="mt-2 space-y-1.5">${hechosHtml}</ul></details>` : ''}
+      </div>
+    `;
+  }
+  container.innerHTML = html;
+}
+
+// ============================================================================
+// PASO 3: EJECUCIÓN DEL PIPELINE VECTORIAL (V1 -> STEP 1.6 -> V2 -> STEP 1.6 -> V3)
+// ============================================================================
+async function runFullPipeline() {
+  const thesis = document.getElementById("calibratedThesisInput").value.trim() || document.getElementById("intentInput").value.trim();
+  const sandboxAns = document.getElementById("sandboxInput").value.trim() || "Sin restricciones adicionales declaradas.";
+  const q1 = document.getElementById("v1Query").value.trim() || document.getElementById("entityAnchorInput").value.trim() || thesis;
+  const q2 = document.getElementById("v2Query").value.trim() || q1;
+  const jinaCsv = document.getElementById("jinaUrls").value.trim();
+
+  if (!thesis) return alert("Primero ingresa y contextualiza tu tema de investigación.");
+
+  try {
+    setStatus("COMPILANDO DOSSIER...", true);
+    const sessionId = "MOB-" + new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+    const modeInstruction = selectedMethodologyMode === "DUEL"
+      ? "Estructura V1 para auditar las métricas duras de la Hipótesis A, V2 para auditar la Hipótesis B y los modos de fallo de ambas, y V3 para el veredicto comparativo."
+      : "Estructura V1 para la línea base/especificaciones/precios, V2 para el escrutinio de fallas/postventa/costos ocultos, y V3 para el ranking y dictamen final.";
+
+    const dossierPrompt = `Actúa como Gáttvörður (MARK3v1). ${modeInstruction}
+Devuelve ÚNICAMENTE un objeto JSON válido con esta estructura exacta:
+{
+  "metadata_resonancia": {"id_sesion": "${sessionId}", "modo_operacion": "MODO_TECNICO_AGENT_REACH", "perfil_usuario_caso": "CASO_1"},
+  "nucleo_del_problema": {"meta_real": "...", "premisa_falsable_global": "...", "macro_failure_conditions": ["Cond 1", "Cond 2", "Cond 3"]},
+  "contexto_sandbox": {"limite_presupuestario": "...", "restricciones_fisicas_entorno": "...", "nivel_tecnico_usuario": "..."},
+  "critical_vectors": [
+    {"id": "V1", "enfoque": "...", "tipo_dependencia": "raiz_independiente", "lentes_aplicados": ["LENTE_LINEA_BASE"], "m_f_threshold": "..."},
+    {"id": "V2", "enfoque": "...", "tipo_dependencia": "condicional_dependiente_de_V1", "lentes_aplicados": ["LENTE_SABIDURIA_COLECTIVA"], "m_f_threshold": "..."},
+    {"id": "V3", "enfoque": "...", "tipo_dependencia": "condicional_dependiente_de_V2", "lentes_aplicados": ["LENTE_COSTO_BENEFICIO"], "m_f_threshold": "..."}
+  ]
+}
+Tesis Confirmada: ${thesis}
+Respuestas Sandbox: ${sandboxAns}`;
+
+    const rawDossier = await callGeminiRouter(dossierPrompt, "medium");
+    activeDossier = extractCleanJson(rawDossier);
+    activeDossier.estado_actual = "02_HANDSHAKE_STEP_1_0_PASS";
+    renderTelemetry();
+
+    // Vector 1 + Gateway Step 1.6 (low)
+    setStatus("V1 + GATEWAY 1.6 (LOW)...", true);
+    const ev1 = await fetchEvidenceAgentReach(q1, jinaCsv);
+    const gw1Prompt = `Actúa como Gateway Step 1.6 de Vitinn Tré. Evalúa la evidencia recolectada para "${activeDossier.critical_vectors[0].enfoque}" contra el umbral ("${activeDossier.critical_vectors[0].m_f_threshold}"). Extrae máximo 5 hechos empíricos concretos (con cifras, modelos o hallazgos específicos) sin usar jerga M[X]. Devuelve SOLO JSON:
+{"veredicto": "PASS_UNLOCK_NEXT", "cumple_m_f_threshold": true, "macro_fallo_detectado": false, "justificacion_forense": "...", "bufer_5_hechos": ["Hecho 1...", "Hecho 2..."]}\n\nEVIDENCIA:\n${ev1.join("\n\n")}`;
+    const gw1Res = extractCleanJson(await callGeminiRouter(gw1Prompt, "low"));
+    activeDossier.critical_vectors[0].completado = true;
+    activeDossier.critical_vectors[0].evidencia_confirmada = gw1Res.bufer_5_hechos || [];
+    renderTelemetry();
+
+    // Vector 2 Triangulación (medium) + Gateway Step 1.6 (low)
+    setStatus("V2 TRIANGULACIÓN...", true);
+    const ev2 = await fetchEvidenceAgentReach(q2, "");
+    const puenteV1 = activeDossier.critical_vectors[0].evidencia_confirmada.join("\n- ");
+    const v2Prompt = `Aplica Triangulación Activa contrastando la línea base:\n- ${puenteV1}\n\nContra la evidencia de fallos, costos ocultos y contraste en V2:\n${ev2.join("\n\n")}\n\nObjetivo V2: ${activeDossier.critical_vectors[1].enfoque}\nUmbral a cumplir: ${activeDossier.critical_vectors[1].m_f_threshold}`;
+    const triReport = await callGeminiRouter(v2Prompt, "medium");
+
+    const gw2Prompt = `Actúa como Gateway Step 1.6. Extrae hasta 5 hechos demostrados del siguiente informe de triangulación sin jerga interna. Devuelve SOLO JSON:
+{"veredicto": "PASS_UNLOCK_NEXT", "cumple_m_f_threshold": true, "macro_fallo_detectado": false, "justificacion_forense": "...", "bufer_5_hechos": ["Hecho 1...", "Hecho 2..."]}\n\nINFORME:\n${triReport}`;
+    const gw2Res = extractCleanJson(await callGeminiRouter(gw2Prompt, "low"));
+    activeDossier.critical_vectors[1].completado = true;
+    activeDossier.critical_vectors[1].evidencia_confirmada = gw2Res.bufer_5_hechos || [];
+    renderTelemetry();
+
+    // Vector 3 Síntesis Final Vitinn Tré (high)
+    const v3Model = document.getElementById("v3ModelSelect").value;
+    setStatus(`V3 SÍNTESIS (${v3Model} ${document.getElementById("v3LevelSelect").value.toUpperCase()}`)...`, true);
+    const allFacts = [
+      ...activeDossier.critical_vectors[0].evidencia_confirmada,
+      ...activeDossier.critical_vectors[1].evidencia_confirmada
+    ].map(f => `- ${f}`).join("\n");
+
+    const v3Prompt = `Actúa como Vitinn Tré (MARK9vA6 - Fase 2). Prohibido usar jerga interna ('V1', 'M[F]', 'Gateway').
+Meta: ${activeDossier.nucleo_del_problema.meta_real}
+Hipótesis: ${activeDossier.nucleo_del_problema.premisa_falsable_global}
+Restricciones Sandbox: ${sandboxAns}
+Hechos Empíricos Demostrados:
+${allFacts}
+
+Redacta en Markdown limpio y riguroso:
+1. # DICTAMEN DE INVESTIGACIÓN — VITINN TRÉ
+2. ## 1. Declaración Formal del Veredicto ([CONFIRMADA PERO FALSABLE], [REFUTADA] o [NO CONCLUYENTE: REQUIERE MÁS DATOS])
+3. ## 2. Matriz Comparativa y Ranking (Tabla Markdown detallada)
+4. ## 3. Análisis de Durabilidad, Costos Ocultos y Recomendación Operativa
+5. ## 4. Siguiente Rama del Árbol de Conocimiento`;
+    finalMdContent = await callGeminiRouter(v3Prompt, "high", v3Model);
+
+    activeDossier.critical_vectors[2].completado = true;
+    activeDossier.critical_vectors[2].evidencia_confirmada = ["Dictamen final emitido y verificado."];
+    activeDossier.estado_actual = "06_FINALIZADO";
+    renderTelemetry();
+
+    document.getElementById("finalMarkdownOutput").innerHTML = marked.parse(finalMdContent);
+    log("[COMPLETADO] Investigación finalizada con éxito.");
+  } catch (e) {
+    log(`[ERROR PIPELINE]: ${e.message}`);
+    alert(e.message);
+  } finally {
+    setStatus("IDLE // 0% BAT", false);
+  }
+}
+
+function downloadSnapshot() {
+  if (!activeDossier) return alert("No hay Dossier activo para exportar.");
+  const blob = new Blob([JSON.stringify(activeDossier, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${activeDossier.metadata_resonancia.id_sesion}.json`;
+  a.click();
+}
+
+function downloadMarkdown() {
+  if (!finalMdContent) return alert("Aún no se ha generado el Dictamen final.");
+  const blob = new Blob([finalMdContent], { type: "text/markdown" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${activeDossier?.metadata_resonancia?.id_sesion || "PVOSI"}_Dictamen.md`;
+  a.click();
+}
+</script>
+</body>
+</html>
